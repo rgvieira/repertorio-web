@@ -1,17 +1,18 @@
 import os
 from database import limpar_tabela, inserir_musica
 
-EXTENSOES = ('.pdf', '.mscz', '.mxl', '.musicxml', '.ly', '.txt')  # etc.
+EXTENSOES = ('.pdf', '.mscz', '.mxl', '.musicxml', '.ly', '.txt')  # adicione outras se necessário
 
 def escanear_pasta(root_path):
     """
-    Percorre a estrutura: root_path > Gênero > Artista > arquivos PDF.
-    Insere cada arquivo no banco de dados.
+    Percorre a estrutura: root_path > Gênero > Artista > arquivos de partitura.
+    Insere cada arquivo no banco de dados, após limpar a tabela.
     """
     if not os.path.isdir(root_path):
         return False
 
-    limpar_tabela()  # Começa do zero (pode ser alterado para update incremental)
+    # Reinicia o banco de dados
+    limpar_tabela()
 
     for genero in os.listdir(root_path):
         genero_path = os.path.join(root_path, genero)

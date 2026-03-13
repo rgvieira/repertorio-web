@@ -1,13 +1,16 @@
 {% extends "base.html" %}
 
 {% block content %}
-<!-- Campo de busca -->
-<input type="text" name="busca" placeholder="Buscar por título, artista ou gênero" hx-get="/"
-    hx-trigger="keyup changed delay:500ms" hx-target="#tabela-musicas" hx-swap="outerHTML" value="{{ busca }}">
+<!-- Campo de busca com estilo Material -->
+<div class="search-container">
+    <span class="material-icons search-icon">search</span>
+    <input type="text" name="busca" class="search-input" placeholder="Buscar por título, artista ou gênero" hx-get="/"
+        hx-trigger="keyup changed delay:500ms" hx-target="#tabela-musicas" hx-swap="outerHTML" value="{{ busca }}">
+</div>
 
 <!-- Tabela de músicas -->
 <div id="tabela-musicas">
-    <table>
+    <table class="music-table">
         <thead>
             <tr>
                 <th>Gênero</th>
@@ -22,14 +25,24 @@
                 <td>{{ musica[0] }}</td>
                 <td>{{ musica[1] }}</td>
                 <td>{{ musica[2] }}</td>
-                <td>
-                    <button hx-get="/viewer?arquivo={{ musica[3] | urlencode }}&titulo={{ musica[2] | urlencode }}"
-                        hx-target="body" hx-push-url="true">📄 Partitura</button>
+                <td class="actions-cell">
+                    <a href="/viewer?arquivo={{ musica[3] | urlencode }}&titulo={{ musica[2] | urlencode }}"
+                        class="action-link"
+                        hx-get="/viewer?arquivo={{ musica[3] | urlencode }}&titulo={{ musica[2] | urlencode }}"
+                        hx-target="body" hx-push-url="true">
+                        <span class="material-icons">music_note</span> Partitura
+                    </a>
                     <a href="/letra?titulo={{ musica[2] | urlencode }}&artista={{ musica[1] | urlencode }}"
-                        target="_blank">📝 Letra</a>
+                        class="action-link" target="_blank">
+                        <span class="material-icons">subtitles</span> Letra
+                    </a>
                     <a href="/video?titulo={{ musica[2] | urlencode }}&artista={{ musica[1] | urlencode }}"
-                        target="_blank">🎬 Vídeo</a>
-                    <a href="/download/{{ musica[3] | urlencode }}" target="_blank">📥 Download</a>
+                        class="action-link" target="_blank">
+                        <span class="material-icons">music_video</span> Vídeo
+                    </a>
+                    <a href="/download/{{ musica[3] | urlencode }}" class="action-link" target="_blank">
+                        <span class="material-icons">get_app</span> Download
+                    </a>
                 </td>
             </tr>
             {% endfor %}

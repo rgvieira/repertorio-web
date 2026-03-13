@@ -2,5 +2,4 @@ fastapi
 uvicorn
 jinja2
 python-multipart
-pymupdf
-EOF
+aiofiles  # se for usar upload de arquivos

@@ -6,12 +6,16 @@ from fastapi.responses import HTMLResponse, FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 import database as db
-import config as cfg
+from config import ConfigManager
+
 import scanner
 import utils
 
 app = FastAPI()
 
+
+# Crie uma instância global (ou dentro de cada função)
+config_manager = ConfigManager()
 
 # Monta diretórios estáticos e de templates
 app.mount("/static", StaticFiles(directory="static"), name="static")
@@ -33,22 +37,15 @@ async def index(request: Request, busca: str = ""):
 
 
 @app.get("/pdf/{caminho:path}")
-async def visualizar_pdf(request: Request, caminho: str):
-    # O caminho vem codificado na URL; precisamos decodificar e verificar se existe
-    # Como pode conter barras, usamos :path para capturar tudo
-    # Por segurança, podemos validar se o arquivo está dentro da pasta raiz configurada
-    config = cfg.load_config()
-    root = config.get("root_path", "")
-    # Constrói caminho absoluto (cuidado com segurança! Melhor usar ID)
-    # Alternativa: buscar no banco pelo ID em vez do caminho
-    # Para simplificar, vamos passar apenas o nome do arquivo e assumir que está em pdfs/
-    # Ou usar um ID gerado
-    # Aqui usaremos uma abordagem: o link contém o caminho relativo à pasta raiz, codificado
+async def visualizar_pdf(caminho: str):
     import urllib.parse
     caminho_real = urllib.parse.unquote(caminho)
+    # Validação de segurança: verificar se o arquivo está dentro da pasta raiz configurada
+    root = config_manager.get('root_path', '')
+    if not caminho_real.startswith(root):
+        raise HTTPException(status_code=403, detail="Acesso negado")
     if not os.path.exists(caminho_real):
         raise HTTPException(status_code=404, detail="Arquivo não encontrado")
-    # Serve o arquivo PDF (será aberto pelo navegador)
     return FileResponse(caminho_real)
 
 # Rota para servir a página do visualizador com anotações
@@ -79,10 +76,10 @@ async def salvar_anotacoes(dados: dict):
 
 @app.get("/config", response_class=HTMLResponse)
 async def config_page(request: Request):
-    config = cfg.load_config()
+    root_path = config_manager.get('root_path', '')
     return templates.TemplateResponse("config.html", {
         "request": request,
-        "root_path": config.get("root_path", "")
+        "root_path": root_path
     })
 
 
@@ -91,10 +88,8 @@ async def config_salvar(root_path: str = Form(...)):
     print(f"[SALVAR] Recebido: {repr(root_path)}")
     if os.path.isdir(root_path):
         print("[SALVAR] Diretório existe")
-        config = cfg.load_config()
-        config['root_path'] = root_path
-        cfg.save_config(config)
-        print(f"[SALVAR] Config salvo: {config}")
+        config_manager.set('root_path', root_path)
+        print(f"[SALVAR] Config salvo: {config_manager.config}")
         try:
             scanner.escanear_pasta(root_path)
             mensagem = "Pasta salva e escaneada com sucesso!"
@@ -108,8 +103,7 @@ async def config_salvar(root_path: str = Form(...)):
 
 @app.post("/config/reescanear", response_class=HTMLResponse)
 async def config_reescanear():
-    config = cfg.load_config()
-    root = config.get("root_path")
+    root = config_manager.get('root_path')
     print(f"[REESCANEAR] root = {repr(root)}")
     if root and os.path.isdir(root):
         print("[REESCANEAR] Diretório existe, escaneando...")
@@ -164,9 +158,7 @@ async def config_upload(file: UploadFile = File(...)):
     os.remove(temp_path)
 
     # Salva no config e escaneia
-    config = cfg.load_config()
-    config['root_path'] = pasta_raiz
-    cfg.save_config(config)
+    config_manager.set('root_path', pasta_raiz)
 
     try:
         scanner.escanear_pasta(pasta_raiz)

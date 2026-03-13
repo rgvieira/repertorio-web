@@ -1,28 +1,90 @@
 {% extends "base.html" %}
 
 {% block content %}
-<h1>Configurações</h1>
+<div class="viewer-header" style="margin-bottom: 16px;">
+    <h2 class="viewer-title">
+        <span class="material-icons" style="vertical-align: middle; margin-right: 8px;">settings</span>
+        Configurações
+    </h2>
+</div>
 
+<!-- Seção: Definir pasta raiz -->
 <div class="config-section">
     <h3>Definir pasta raiz</h3>
-    <form hx-post="/config/salvar" hx-target="#mensagem">
-        <div style="display: flex; gap: 10px; align-items: center;">
-            <input type="text" id="root_path_input" name="root_path" value="{{ root_path }}" size="50" style="flex: 1;">
+    <form hx-post="/config/salvar" hx-target="#mensagem" hx-indicator="#spinner-save">
+        <div class="form-row">
+            <input type="text" id="root_path_input" name="root_path" value="{{ root_path }}"
+                placeholder="Caminho da pasta raiz" class="form-input">
             <button type="button" hx-get="/config/picker" hx-target="#root_path_input" hx-swap="outerHTML"
-                class="btn-picker">
-                📁 Selecionar
+                class="text-button" hx-indicator="#spinner-select">
+                <span class="material-icons">folder_open</span> Selecionar
             </button>
+            <span id="spinner-select" class="htmx-indicator">
+                <span class="material-icons spinning">hourglass_empty</span> Aguarde. O tempo de espera depende do
+                número de partituras.
+            </span>
         </div>
-        <button type="submit">Salvar</button>
+        <div style="margin-top: 20px; display: flex; align-items: center; gap: 12px;">
+            <button type="submit" class="text-button">
+                <span class="material-icons">save</span> Salvar
+            </button>
+            <span id="spinner-save" class="htmx-indicator">
+                <span class="material-icons spinning">hourglass_empty</span> Aguarde...
+            </span>
+        </div>
     </form>
 </div>
 
+<!-- Seção: Reescanear -->
 <div class="config-section">
     <h3>Reescanear</h3>
-    <button hx-post="/config/reescanear" hx-target="#mensagem">Reescanear</button>
+    <div style="display: flex; align-items: center; gap: 12px;">
+        <button type="button" class="text-button"
+            onclick="document.getElementById('confirm-modal').style.display='flex'">
+            <span class="material-icons">refresh</span> Reescanear
+        </button>
+        <span id="spinner-rescan" class="htmx-indicator">
+            <span class="material-icons spinning">hourglass_empty</span> Aguarde...
+        </span>
+    </div>
 </div>
 
+<!-- Modal de confirmação customizado -->
+<div id="confirm-modal" class="modal-overlay" style="display: none;">
+    <div class="modal-content">
+        <h3>Confirmar ação</h3>
+        <p>Confirma recriação do banco de partituras?</p>
+        <div style="display: flex; gap: 16px; justify-content: flex-end; margin-top: 24px;">
+            <button class="text-button" onclick="document.getElementById('confirm-modal').style.display='none'">
+                <span class="material-icons">close</span> Não
+            </button>
+            <button class="text-button" id="confirm-rescan">
+                <span class="material-icons">check</span> Sim
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Mensagens de feedback -->
 <div id="mensagem" class="mensagem"></div>
 
-<a href="/">Voltar</a>
+<!-- Botão voltar -->
+<div style="margin-top: 24px;">
+    <a href="/" class="text-button" style="text-decoration: none; display: inline-flex; align-items: center; gap: 8px;">
+        <span class="material-icons">arrow_back</span> Voltar
+    </a>
+</div>
+
+<script>
+    // Dispara a requisição HTMX quando o botão "Sim" do modal for clicado
+    document.getElementById('confirm-rescan').addEventListener('click', function () {
+        // Fecha o modal
+        document.getElementById('confirm-modal').style.display = 'none';
+        // Envia a requisição POST para /config/reescanear, atualizando #mensagem e mostrando o spinner
+        htmx.ajax('POST', '/config/reescanear', {
+            target: '#mensagem',
+            indicator: '#spinner-rescan'
+        });
+    });
+</script>
 {% endblock %}
