@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h2>Visualizando: {{ titulo }}</h2>
+<div>
+    <button onclick="ativarFerramenta('pen')">Caneta</button>
+    <button onclick="ativarFerramenta('highlight')">Marca-texto</button>
+    <button onclick="limparTudo()">Limpar Tudo</button>
+    <button onclick="salvarAnotacoes()">Salvar Anotações</button>
+    <button onclick="voltar()">Voltar</button>
+</div>
+
+<div id="pdf-container">
+    <canvas id="pdf-canvas"></canvas>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
+<script>
+    // Configuração do PDF.js
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
+
+    const url = "{{ arquivo }}";  // Caminho do PDF (será carregado via fetch)
+    let pdfDoc = null;
+    let pageNum = 1;
+    let canvas = document.getElementById('pdf-canvas');
+    let ctx = canvas.getContext('2d');
+    let ferramentaAtual = 'pen';  // 'pen' ou 'highlight'
+    let desenhando = false;
+    let anotacoes = [];  // array de objetos: { tipo, cor, pontos, page }
+
+    // Carregar PDF
+    pdfjsLib.getDocument(url).promise.then(pdf => {
+        pdfDoc = pdf;
+        renderPage(pageNum);
+    });
+
+    function renderPage(num) {
+        pdfDoc.getPage(num).then(page => {
+            const viewport = page.getViewport({ scale: 1.5 });
+            canvas.width = viewport.width;
+            canvas.height = viewport.height;
+            const renderContext = { canvasContext: ctx, viewport: viewport };
+            page.render(renderContext);
+        });
+    }
+
+    // Eventos de desenho
+    canvas.addEventListener('mousedown', (e) => {
+        desenhando = true;
+        ctx.beginPath();
+        ctx.moveTo(e.offsetX, e.offsetY);
+        // Inicia uma nova anotação
+        anotacoes.push({
+            tipo: ferramentaAtual,
+            cor: ferramentaAtual === 'pen' ? 'blue' : 'yellow',
+            pontos: [{ x: e.offsetX, y: e.offsetY }],
+            page: pageNum
+        });
+    });
+
+    canvas.addEventListener('mousemove', (e) => {
+        if (!desenhando) return;
+        ctx.lineTo(e.offsetX, e.offsetY);
+        ctx.strokeStyle = ferramentaAtual === 'pen' ? 'blue' : 'yellow';
+        ctx.lineWidth = ferramentaAtual === 'pen' ? 2 : 10;
+        ctx.stroke();
+        // Adiciona ponto à última anotação
+        let ultima = anotacoes[anotacoes.length - 1];
+        ultima.pontos.push({ x: e.offsetX, y: e.offsetY });
+    });
+
+    canvas.addEventListener('mouseup', () => {
+        desenhando = false;
+    });
+
+    function ativarFerramenta(tipo) {
+        ferramentaAtual = tipo;
+    }
+
+    function limparTudo() {
+        // Recarrega a página (ou redesenha o PDF sem anotações)
+        renderPage(pageNum);
+        anotacoes = [];
+    }
+
+    function salvarAnotacoes() {
+        fetch('/salvar_anotacoes', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ arquivo: "{{ arquivo }}", anotacoes: anotacoes })
+        }).then(response => response.json())
+            .then(data => alert('Anotações salvas!'));
+    }
+
+    function voltar() {
+        window.location.href = '/';
+    }
+</script>
+{% endblock %}

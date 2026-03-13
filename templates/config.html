@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h1>Configurações</h1>
+
+<div class="config-section">
+    <h3>Definir pasta raiz</h3>
+    <form hx-post="/config/salvar" hx-target="#mensagem">
+        <div style="display: flex; gap: 10px; align-items: center;">
+            <input type="text" id="root_path_input" name="root_path" value="{{ root_path }}" size="50" style="flex: 1;">
+            <button type="button" hx-get="/config/picker" hx-target="#root_path_input" hx-swap="outerHTML"
+                class="btn-picker">
+                📁 Selecionar
+            </button>
+        </div>
+        <button type="submit">Salvar</button>
+    </form>
+</div>
+
+<div class="config-section">
+    <h3>Reescanear</h3>
+    <button hx-post="/config/reescanear" hx-target="#mensagem">Reescanear</button>
+</div>
+
+<div id="mensagem" class="mensagem"></div>
+
+<a href="/">Voltar</a>
+{% endblock %}

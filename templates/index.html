@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+
+{% block content %}
+<!-- Campo de busca -->
+<input type="text" name="busca" placeholder="Buscar por título, artista ou gênero" hx-get="/"
+    hx-trigger="keyup changed delay:500ms" hx-target="#tabela-musicas" hx-swap="outerHTML" value="{{ busca }}">
+
+<!-- Tabela de músicas -->
+<div id="tabela-musicas">
+    <table>
+        <thead>
+            <tr>
+                <th>Gênero</th>
+                <th>Artista</th>
+                <th>Título</th>
+                <th>Ações</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for musica in musicas %}
+            <tr>
+                <td>{{ musica[0] }}</td>
+                <td>{{ musica[1] }}</td>
+                <td>{{ musica[2] }}</td>
+                <td>
+                    <button hx-get="/viewer?arquivo={{ musica[3] | urlencode }}&titulo={{ musica[2] | urlencode }}"
+                        hx-target="body" hx-push-url="true">📄 Partitura</button>
+                    <a href="/letra?titulo={{ musica[2] | urlencode }}&artista={{ musica[1] | urlencode }}"
+                        target="_blank">📝 Letra</a>
+                    <a href="/video?titulo={{ musica[2] | urlencode }}&artista={{ musica[1] | urlencode }}"
+                        target="_blank">🎬 Vídeo</a>
+                    <a href="/download/{{ musica[3] | urlencode }}" target="_blank">📥 Download</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}
