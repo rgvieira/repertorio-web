@@ -2,11 +2,19 @@
 
 {% block content %}
 <!-- Campo de busca com estilo Material -->
-<div class="search-container">
-    <span class="material-icons search-icon">search</span>
-    <input type="text" name="busca" class="search-input" placeholder="Buscar por título, artista ou gênero" hx-get="/"
-        hx-trigger="keyup changed delay:500ms" hx-target="#tabela-musicas" hx-swap="outerHTML"
-        value="{% if busca %}{{ busca }}{% else %}Bolero{% endif %}">
+<div class="search-filter-container">
+    <div class="search-container" style="flex: 1;">
+        <span class="material-icons search-icon">search</span>
+        <input type="text" name="busca" class="search-input" placeholder="Buscar por título, artista ou gênero"
+            hx-get="/" hx-trigger="keyup changed delay:500ms" hx-target="#tabela-musicas" hx-swap="outerHTML"
+            value="{{ busca if busca else 'Bolero' }}">
+    </div>
+    <select name="genero" class="genero-select" hx-get="/" hx-target="#tabela-musicas" hx-swap="outerHTML"
+        hx-trigger="change">
+        {% for genero in generos %}
+        <option value="{{ genero }}" {% if genero==genero_selecionado %}selected{% endif %}>{{ genero }}</option>
+        {% endfor %}
+    </select>
 </div>
 
 <!-- Tabela de músicas -->

@@ -86,45 +86,56 @@ main {
 }
 
 /* ===== CAMPO DE BUSCA ===== */
-.search-container {
-    position: relative;
+.search-filter-container {
+    display: flex;
+    gap: 12px;
     margin-bottom: 20px;
-    /* Reduzido de 32px para 20px */
-    width: 100%;
-    /* Garantir que ocupe toda a largura disponível */
+    align-items: flex-start;
 }
 
-.search-icon {
-    position: absolute;
-    left: 12px;
-    top: 50%;
-    transform: translateY(-50%);
-    color: var(--text-secondary);
-    font-size: 1.5rem;
-    pointer-events: none;
+.search-container {
+    flex: 1;
+    position: relative;
 }
 
-.search-input {
-    width: 100%;
-    padding: 12px 16px 12px 56px;
-    /* Reduzido padding vertical de 16px para 12px */
-    font-size: 1rem;
-    font-family: 'Roboto', sans-serif;
-    border: 1px solid var(--divider);
+.genero-select {
+    width: 200px;
+    padding: 12px 16px;
     border-radius: 4px;
+    border: 1px solid var(--divider);
     background-color: var(--white);
+    font-family: 'Roboto', sans-serif;
+    font-size: 1rem;
+    color: var(--text-primary);
+    cursor: pointer;
     transition: var(--transition);
-    box-shadow: var(--shadow-1);
+    appearance: none;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path fill="%232196F3" d="M7 10l5 5 5-5z"/></svg>');
+    background-repeat: no-repeat;
+    background-position: right 8px center;
+    background-size: 24px;
 }
 
-.search-input:hover {
+.genero-select:hover {
     border-color: var(--primary);
 }
 
-.search-input:focus {
+.genero-select:focus {
     outline: none;
     border-color: var(--primary);
     box-shadow: 0 0 0 2px var(--primary-light);
+}
+
+@media (max-width: 600px) {
+    .search-filter-container {
+        flex-direction: column;
+    }
+
+    .genero-select {
+        width: 100%;
+    }
 }
 
 /* ===== TABELA DE PARTITURAS ===== */
@@ -620,32 +631,38 @@ main {
     z-index: 100;
 }
 
-.header-toolbar {
+header-toolbar {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 4px;
+    /* reduzido para aproximar */
+    margin-left: auto;
+    /* empurra para a direita */
+    margin-right: 8px;
+    /* espaço antes do config */
 }
 
 .header-toolbar .tool-btn {
     color: white;
     background: transparent;
     border: none;
-    padding: 8px;
+    padding: 6px;
+    /* um pouco menor */
     border-radius: 4px;
     cursor: pointer;
     transition: background-color 0.2s;
     font-size: 0;
-    /* Esconde texto se houver, mas não há texto */
 }
 
 .header-toolbar .tool-btn .material-icons {
-    font-size: 1.5rem;
+    font-size: 1.4rem;
+    /* um pouco menor */
 }
 
 .header-toolbar .tool-btn:hover {
-    background-color: rgba(255, 255, 255, 0.1);
+    background-color: rgba(255, 255, 255, 0.15);
 }
 
 .header-toolbar .tool-btn.active {
-    background-color: rgba(255, 255, 255, 0.2);
+    background-color: rgba(255, 255, 255, 0.25);
 }

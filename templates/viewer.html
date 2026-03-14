@@ -4,6 +4,10 @@
 <button class="tool-btn" onclick="ativarFerramenta('pen', event)" data-tooltip="Caneta">
     <span class="material-icons">create</span>
 </button>
+<button class="tool-btn" onclick="abrirSeletorCor()" data-tooltip="Cor da caneta">
+    <span class="material-icons">color_lens</span>
+</button>
+<input type="color" id="corCaneta" value="#0000ff" style="display: none;">
 <button class="tool-btn" onclick="ativarFerramenta('highlight', event)" data-tooltip="Marca-texto">
     <span class="material-icons">highlight</span>
 </button>
@@ -32,88 +36,101 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
 <script>
-    // Configuração do PDF.js
-    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
+    // Aguardar o carregamento da biblioteca
+    if (typeof pdfjsLib === 'undefined') {
+        console.error('PDF.js não carregado. Verifique a conexão ou a CDN.');
+        alert('Erro ao carregar a biblioteca PDF. Tente recarregar a página.');
+    } else {
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
 
-    const url = "/pdf/" + encodeURIComponent("{{ arquivo }}");
-    let pdfDoc = null;
-    let pageNum = 1;
-    let canvas = document.getElementById('pdf-canvas');
-    let ctx = canvas.getContext('2d');
-    let ferramentaAtual = 'pen';
-    let desenhando = false;
-    let anotacoes = [];
+        const url = "/pdf/" + encodeURIComponent("{{ arquivo }}");
+        let pdfDoc = null;
+        let pageNum = 1;
+        let canvas = document.getElementById('pdf-canvas');
+        let ctx = canvas.getContext('2d');
+        let ferramentaAtual = 'pen';
+        let corCanetaAtual = '#0000ff';  // cor padrão azul
+        let desenhando = false;
+        let anotacoes = [];
 
-    // Carregar PDF com tratamento de erro
-    pdfjsLib.getDocument(url).promise.then(pdf => {
-        pdfDoc = pdf;
-        renderPage(pageNum);
-    }).catch(error => {
-        console.error('Erro ao carregar PDF:', error);
-        alert('Não foi possível carregar a partitura. Verifique o arquivo ou o caminho.');
-    });
-
-    function renderPage(num) {
-        pdfDoc.getPage(num).then(page => {
-            const viewport = page.getViewport({ scale: 1.5 });
-            canvas.width = viewport.width;
-            canvas.height = viewport.height;
-            const renderContext = { canvasContext: ctx, viewport: viewport };
-            page.render(renderContext);
+        // Carregar PDF
+        pdfjsLib.getDocument(url).promise.then(pdf => {
+            pdfDoc = pdf;
+            renderPage(pageNum);
+        }).catch(error => {
+            console.error('Erro ao carregar PDF:', error);
+            alert('Não foi possível carregar a partitura. Verifique o arquivo ou o caminho.');
         });
-    }
 
-    // Eventos de desenho
-    canvas.addEventListener('mousedown', (e) => {
-        desenhando = true;
-        ctx.beginPath();
-        ctx.moveTo(e.offsetX, e.offsetY);
-        anotacoes.push({
-            tipo: ferramentaAtual,
-            cor: ferramentaAtual === 'pen' ? 'blue' : 'yellow',
-            pontos: [{ x: e.offsetX, y: e.offsetY }],
-            page: pageNum
+        function renderPage(num) {
+            pdfDoc.getPage(num).then(page => {
+                const viewport = page.getViewport({ scale: 1.5 });
+                canvas.width = viewport.width;
+                canvas.height = viewport.height;
+                const renderContext = { canvasContext: ctx, viewport: viewport };
+                page.render(renderContext);
+            });
+        }
+
+        // Eventos de desenho
+        canvas.addEventListener('mousedown', (e) => {
+            desenhando = true;
+            ctx.beginPath();
+            ctx.moveTo(e.offsetX, e.offsetY);
+            anotacoes.push({
+                tipo: ferramentaAtual,
+                cor: ferramentaAtual === 'pen' ? corCanetaAtual : 'rgba(255,255,0,0.3)',
+                pontos: [{ x: e.offsetX, y: e.offsetY }],
+                page: pageNum
+            });
         });
-    });
 
-    canvas.addEventListener('mousemove', (e) => {
-        if (!desenhando) return;
-        ctx.lineTo(e.offsetX, e.offsetY);
-        ctx.strokeStyle = ferramentaAtual === 'pen' ? 'blue' : 'yellow';
-        ctx.lineWidth = ferramentaAtual === 'pen' ? 2 : 10;
-        ctx.stroke();
-        let ultima = anotacoes[anotacoes.length - 1];
-        ultima.pontos.push({ x: e.offsetX, y: e.offsetY });
-    });
+        canvas.addEventListener('mousemove', (e) => {
+            if (!desenhando) return;
+            ctx.lineTo(e.offsetX, e.offsetY);
+            ctx.strokeStyle = ferramentaAtual === 'pen' ? corCanetaAtual : 'rgba(255,255,0,0.3)';
+            ctx.lineWidth = ferramentaAtual === 'pen' ? 2 : 20;
+            ctx.stroke();
+            let ultima = anotacoes[anotacoes.length - 1];
+            ultima.pontos.push({ x: e.offsetX, y: e.offsetY });
+        });
 
-    canvas.addEventListener('mouseup', () => {
-        desenhando = false;
-    });
+        canvas.addEventListener('mouseup', () => {
+            desenhando = false;
+        });
 
-    // Função corrigida: recebe o evento como parâmetro
-    function ativarFerramenta(tipo, event) {
-        ferramentaAtual = tipo;
-        document.querySelectorAll('.tool-btn').forEach(btn => btn.classList.remove('active'));
-        event.target.closest('.tool-btn').classList.add('active');
-    }
+        function ativarFerramenta(tipo, event) {
+            ferramentaAtual = tipo;
+            document.querySelectorAll('.tool-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.closest('.tool-btn').classList.add('active');
+        }
 
-    function limparTudo() {
-        renderPage(pageNum);
-        anotacoes = [];
-    }
+        function abrirSeletorCor() {
+            document.getElementById('corCaneta').click();
+        }
 
-    function salvarAnotacoes() {
-        fetch('/salvar_anotacoes', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ arquivo: "{{ arquivo }}", anotacoes: anotacoes })
-        }).then(response => response.json())
-            .then(data => alert('Anotações salvas!'))
-            .catch(err => alert('Erro ao salvar: ' + err));
-    }
+        document.getElementById('corCaneta').addEventListener('input', function (e) {
+            corCanetaAtual = e.target.value;
+        });
 
-    function voltar() {
-        window.location.href = '/';
+        function limparTudo() {
+            renderPage(pageNum);
+            anotacoes = [];
+        }
+
+        function salvarAnotacoes() {
+            fetch('/salvar_anotacoes', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ arquivo: "{{ arquivo }}", anotacoes: anotacoes })
+            }).then(response => response.json())
+                .then(data => alert('Anotações salvas!'))
+                .catch(err => alert('Erro ao salvar: ' + err));
+        }
+
+        function voltar() {
+            window.location.href = '/';
+        }
     }
 </script>
 {% endblock %}

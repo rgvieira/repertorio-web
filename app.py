@@ -25,12 +25,25 @@ templates = Jinja2Templates(directory="templates")
 
 
 @app.get("/", response_class=HTMLResponse)
-async def index(request: Request, busca: str = ""):
-    musicas = db.listar_musicas(filtro=busca)
+async def index(request: Request, busca: str = "", genero: str = ""):
+    # Busca todos os gêneros para preencher o select
+    # Se não veio nenhum parâmetro, assume "Bolero" e o primeiro gênero da lista
+    if busca == "" and genero == "":
+        busca = "Bolero"
+        # Primeiro obtém a lista de gêneros (chamando a função que você criou)
+        generos = db.listar_generos()  # ajuste o nome do módulo se necessário
+        genero = generos[0] if generos else ""
+    generos = db.listar_generos()  # nova função
+    # Define o gênero padrão (primeiro da lista) se não for passado
+    genero_selecionado = genero if genero else (generos[0] if generos else "")
+    musicas = db.listar_musicas(filtro=busca, genero=genero_selecionado)
+
     return templates.TemplateResponse("index.html", {
         "request": request,
         "musicas": musicas,
-        "busca": busca
+        "busca": busca,
+        "generos": generos,
+        "genero_selecionado": genero_selecionado
     })
 
 # Rota para abrir o visualizador do PDF

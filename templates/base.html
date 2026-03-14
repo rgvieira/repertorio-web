@@ -6,38 +6,31 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Repertório</title>
     <link rel="icon" type="image/png" href="/static/icon.png">
-
-    <!-- Fonte Roboto e Material Icons -->
     <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
-
-    <!-- HTMX -->
     <script src="https://unpkg.com/htmx.org@1.9.6"></script>
-
-    <!-- Seu CSS (já atualizado com o tema Material) -->
     <link rel="stylesheet" href="{{ url_for('static', path='style.css') }}">
 </head>
 
 <body>
-    <!-- Barra superior -->
     <header class="top-bar">
         <div class="logo">
             <span class="material-icons">library_music</span>
             Repertório
         </div>
-
-        <!-- Bloco para a toolbar específica da página -->
         <div class="header-toolbar">
             {% block header_toolbar %}{% endblock %}
+            <button class="tool-btn" onclick="abrirSeletorCor()" data-tooltip="Cor da caneta">
+                <span class="material-icons">color_lens</span>
+            </button>
+            <input type="color" id="corCaneta" value="#0000ff" style="display: none;">
         </div>
-
         <div class="top-right">
             <a href="/config" title="Configurações">
                 <span class="material-icons config-icon">settings</span>
             </a>
         </div>
     </header>
-
     <main>
         {% block content %}{% endblock %}
     </main>
