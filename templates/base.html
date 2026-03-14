@@ -14,12 +14,14 @@
 
 <body>
     <header class="top-bar">
-        <div class="logo">
-            <span class="material-icons">library_music</span>
-            Repertório
-        </div>
-        <div class="header-toolbar">
-            {% block header_toolbar %}{% endblock %}
+        <div class="left-group">
+            <a href="/" class="logo" style="text-decoration: none; color: inherit;">
+                <span class="material-icons">library_music</span>
+                Repertório
+            </a>
+            <div class="header-toolbar">
+                {% block header_toolbar %}{% endblock %}
+            </div>
         </div>
         <div class="top-right">
             <a href="/config" title="Configurações">

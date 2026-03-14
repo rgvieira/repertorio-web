@@ -1,15 +1,17 @@
 import os
 import shutil
-import subprocess  # <-- adicione esta linha
+import subprocess
+import json
 from fastapi import FastAPI, Request, Form, HTTPException, File, UploadFile
-from fastapi.responses import HTMLResponse, FileResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, FileResponse, RedirectResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 import database as db
 from config import ConfigManager
-
+from werkzeug.utils import secure_filename
 import scanner
 import utils
+from typing import List
 
 app = FastAPI()
 
@@ -30,11 +32,12 @@ async def startup():
 
 @app.get("/", response_class=HTMLResponse)
 async def index(request: Request, busca: str = "", genero: str = ""):
+    print(f"DEBUG: busca={busca}, genero={genero}")
     generos = db.listar_generos()
-    # Se não veio parâmetro e é a primeira carga, define "Bolero" e primeiro gênero
-    if busca == "" and genero == "":
-        busca = "Bolero"
-        genero = generos[0] if generos else ""
+    # Se não veio parâmetro de gênero, usa o primeiro da lista
+    if genero == "" and generos:
+        genero = generos[0]
+    # Se busca veio vazia, mantém vazia (não força "Bolero")
     musicas = db.listar_musicas(filtro=busca, genero=genero)
     return templates.TemplateResponse("index.html", {
         "request": request,
@@ -47,10 +50,46 @@ async def index(request: Request, busca: str = "", genero: str = ""):
 
 @app.get("/anotacoes/{arquivo:path}")
 async def get_anotacoes(arquivo: str):
-    # consulta no banco e retorna JSON
-    anotacoes = db.carregar_anotacoes(arquivo)
-    return anotacoes
-# Rota para abrir o visualizador do PDF
+    # Extrai apenas o nome do arquivo (ignora diretórios)
+    nome_base = os.path.basename(arquivo)
+    # Cria um nome seguro para o arquivo de anotações
+    nome_anotacoes = secure_filename(nome_base) + '.json'
+    caminho_anotacoes = os.path.join('anotacoes', nome_anotacoes)
+
+    try:
+        with open(caminho_anotacoes, 'r', encoding='utf-8') as f:
+            anotacoes = json.load(f)
+        return JSONResponse(content=anotacoes)
+    except FileNotFoundError:
+        return JSONResponse(content=[])  # retorna lista vazia se não existir
+    except Exception as e:
+        return JSONResponse(content={'erro': str(e)}, status_code=500)
+
+
+@app.post("/salvar_anotacoes")
+async def salvar_anotacoes(dados: dict):
+    # Espera-se que dados tenha as chaves 'arquivo' e 'anotacoes'
+    arquivo = dados.get('arquivo')
+    anotacoes = dados.get('anotacoes', [])
+
+    # Validação básica
+    if not arquivo:
+        raise HTTPException(status_code=400, detail="Arquivo não especificado")
+
+    # Extrai nome base e salva como JSON
+    nome_base = os.path.basename(arquivo)
+    nome_anotacoes = secure_filename(nome_base) + '.json'
+    caminho_anotacoes = os.path.join('anotacoes', nome_anotacoes)
+
+    # Garante que o diretório existe
+    os.makedirs('anotacoes', exist_ok=True)
+
+    try:
+        with open(caminho_anotacoes, 'w', encoding='utf-8') as f:
+            json.dump(anotacoes, f)
+        return {"status": "ok"}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 @app.get("/pdf/{caminho:path}")
@@ -70,11 +109,12 @@ async def visualizar_pdf(caminho: str):
 
 @app.get("/viewer", response_class=HTMLResponse)
 async def viewer(request: Request, arquivo: str, titulo: str):
-    # Passa o caminho do PDF para o template, que carregará o PDF.js
+    nome_arquivo = os.path.basename(arquivo)
     return templates.TemplateResponse("viewer.html", {
         "request": request,
         "arquivo": arquivo,
-        "titulo": titulo
+        "titulo": titulo,
+        "nome_arquivo": nome_arquivo
     })
 
 # Rota para salvar anotações (exemplo)
@@ -93,54 +133,44 @@ async def salvar_anotacoes(dados: dict):
 
 @app.get("/config", response_class=HTMLResponse)
 async def config_page(request: Request):
-    root_path = config_manager.get('root_path', '')
+    root_paths = config_manager.get('root_paths', [])
     return templates.TemplateResponse("config.html", {
         "request": request,
-        "root_path": root_path
+        "root_paths": root_paths
     })
 
 
 @app.post("/config/salvar", response_class=HTMLResponse)
-async def config_salvar(root_path: str = Form(...)):
-    print(f"[SALVAR] Recebido: {repr(root_path)}")
-    if os.path.isdir(root_path):
-        print("[SALVAR] Diretório existe")
-        config_manager.set('root_path', root_path)
-        print(f"[SALVAR] Config salvo: {config_manager.config}")
-        try:
-            scanner.escanear_pasta(root_path)
-            mensagem = "Pasta salva e escaneada com sucesso!"
-        except Exception as e:
-            mensagem = f"Pasta salva, mas erro ao escanear: {e}"
-    else:
-        print("[SALVAR] Diretório NÃO existe")
-        mensagem = "Caminho inválido. Digite um caminho de pasta existente."
-    return f'<div class="mensagem">{mensagem}</div>'
+async def config_salvar(root_paths: List[str] = Form(...)):
+    # Filtra apenas caminhos válidos e que existem
+    pastas_validas = [p for p in root_paths if p and os.path.isdir(p)]
+    config_manager.set('root_paths', pastas_validas)
+    mensagem = "Pastas salvas com sucesso!"
+    return f'<div class="mensagem sucesso">{mensagem}</div>'
 
 
 @app.post("/config/reescanear", response_class=HTMLResponse)
 async def config_reescanear():
-    root = config_manager.get('root_path')
-    print(f"[REESCANEAR] root = {repr(root)}")
-    if root and os.path.isdir(root):
-        print("[REESCANEAR] Diretório existe, escaneando...")
+    root_paths = config_manager.get('root_paths', [])
+    if not root_paths:
+        return '<div class="mensagem erro">Nenhuma pasta definida.</div>'
+
+    erros = []
+    for pasta in root_paths:
         try:
-            scanner.escanear_pasta(root)
-            mensagem = "Reescaneamento concluído com sucesso!"
+            scanner.escanear_pasta(pasta)
         except Exception as e:
-            mensagem = f"Erro ao reescanear: {e}"
+            erros.append(f"{pasta}: {e}")
+
+    if erros:
+        return f'<div class="mensagem erro">Erros: {"; ".join(erros)}</div>'
     else:
-        mensagem = "Pasta raiz inválida. Defina uma pasta primeiro."
-    return f'<div class="mensagem">{mensagem}</div>'
+        return '<div class="mensagem sucesso">Reescaneamento concluído!</div>'
 
 
 @app.get("/config/picker", response_class=HTMLResponse)
 async def config_picker():
-    """
-    Abre um seletor de pasta nativo via zenity e retorna o caminho escolhido.
-    """
     try:
-        # Executa zenity para selecionar pasta
         result = subprocess.run(
             ['zenity', '--file-selection', '--directory'],
             capture_output=True,
@@ -149,14 +179,12 @@ async def config_picker():
         )
         if result.returncode == 0:
             caminho = result.stdout.strip()
-            # Retorna o campo input atualizado com o novo caminho
-            return f'<input type="text" id="root_path_input" name="root_path" value="{caminho}" size="50">'
+            # Retorna um elemento HTML com o caminho, que será capturado pelo JavaScript
+            return f'<div id="pasta-selecionada" data-caminho="{caminho}" hx-swap-oob="true"></div>'
         else:
-            # Usuário cancelou, não altera nada
             return ""
     except FileNotFoundError:
-        # Zenity não instalado
-        return '<div class="mensagem">Zenity não instalado. Use digitação manual ou instale: sudo apt install zenity</div>'
+        return '<div class="mensagem">Zenity não instalado. Instale com: sudo apt install zenity</div>'
     except Exception as e:
         return f'<div class="mensagem">Erro: {str(e)}</div>'
 

@@ -1,90 +1,120 @@
 {% extends "base.html" %}
 
 {% block content %}
-<div class="viewer-header" style="margin-bottom: 16px;">
+<div class="viewer-header">
     <h2 class="viewer-title">
-        <span class="material-icons" style="vertical-align: middle; margin-right: 8px;">settings</span>
+        <span class="material-icons">settings</span>
         Configurações
     </h2>
 </div>
 
-<!-- Seção: Definir pasta raiz -->
-<div class="config-section">
-    <h3>Definir pasta raiz</h3>
-    <form hx-post="/config/salvar" hx-target="#mensagem" hx-indicator="#spinner-save">
-        <div class="form-row">
-            <input type="text" id="root_path_input" name="root_path" value="{{ root_path }}"
-                placeholder="Caminho da pasta raiz" class="form-input">
-            <button type="button" hx-get="/config/picker" hx-target="#root_path_input" hx-swap="outerHTML"
-                class="text-button" hx-indicator="#spinner-select">
-                <span class="material-icons">folder_open</span> Selecionar
-            </button>
-            <span id="spinner-select" class="htmx-indicator">
-                <span class="material-icons spinning">hourglass_empty</span> Aguarde. O tempo de espera depende do
-                número de partituras.
-            </span>
+<div id="config-message" class="mensagem" style="display: none;"></div>
+
+<form hx-post="/config/salvar" hx-target="#config-message" hx-swap="innerHTML">
+    <div class="config-section">
+        <h3>Pastas de Músicas</h3>
+        <div id="lista-pastas">
+            {% for pasta in root_paths %}
+            <div class="pasta-item" style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
+                <input type="text" name="root_paths" value="{{ pasta }}" readonly
+                    style="flex: 1; padding: 8px; background-color: #f5f5f5;">
+                <button type="button" class="remover-pasta text-button secondary"
+                    onclick="this.closest('.pasta-item').remove()">
+                    <span class="material-icons">delete</span>
+                </button>
+            </div>
+            {% endfor %}
         </div>
-        <div style="margin-top: 20px; display: flex; align-items: center; gap: 12px;">
+
+        <div style="display: flex; gap: 8px; margin-top: 16px;">
+            <button type="button" id="selecionar-pasta" class="text-button">
+                <span class="material-icons">folder_open</span> Selecionar pasta
+            </button>
             <button type="submit" class="text-button">
                 <span class="material-icons">save</span> Salvar
             </button>
-            <span id="spinner-save" class="htmx-indicator">
-                <span class="material-icons spinning">hourglass_empty</span> Aguarde...
-            </span>
-        </div>
-    </form>
-</div>
-
-<!-- Seção: Reescanear -->
-<div class="config-section">
-    <h3>Reescanear</h3>
-    <div style="display: flex; align-items: center; gap: 12px;">
-        <button type="button" class="text-button"
-            onclick="document.getElementById('confirm-modal').style.display='flex'">
-            <span class="material-icons">refresh</span> Reescanear
-        </button>
-        <span id="spinner-rescan" class="htmx-indicator">
-            <span class="material-icons spinning">hourglass_empty</span> Aguarde...
-        </span>
-    </div>
-</div>
-
-<!-- Modal de confirmação customizado -->
-<div id="confirm-modal" class="modal-overlay" style="display: none;">
-    <div class="modal-content">
-        <h3>Confirmar ação</h3>
-        <p>Confirma recriação do banco de partituras?</p>
-        <div style="display: flex; gap: 16px; justify-content: flex-end; margin-top: 24px;">
-            <button class="text-button" onclick="document.getElementById('confirm-modal').style.display='none'">
-                <span class="material-icons">close</span> Não
-            </button>
-            <button class="text-button" id="confirm-rescan">
-                <span class="material-icons">check</span> Sim
-            </button>
         </div>
     </div>
-</div>
+</form>
 
-<!-- Mensagens de feedback -->
-<div id="mensagem" class="mensagem"></div>
-
-<!-- Botão voltar -->
 <div style="margin-top: 24px;">
-    <a href="/" class="text-button" style="text-decoration: none; display: inline-flex; align-items: center; gap: 8px;">
-        <span class="material-icons">arrow_back</span> Voltar
-    </a>
+    <button hx-post="/config/reescanear" hx-target="#config-message" class="text-button">
+        <span class="material-icons">refresh</span> REESCANEAR
+    </button>
 </div>
 
 <script>
-    // Dispara a requisição HTMX quando o botão "Sim" do modal for clicado
-    document.getElementById('confirm-rescan').addEventListener('click', function () {
-        // Fecha o modal
-        document.getElementById('confirm-modal').style.display = 'none';
-        // Envia a requisição POST para /config/reescanear, atualizando #mensagem e mostrando o spinner
-        htmx.ajax('POST', '/config/reescanear', {
-            target: '#mensagem',
-            indicator: '#spinner-rescan'
-        });
+    document.getElementById('selecionar-pasta').addEventListener('click', async function () {
+        // Faz a requisição para o seletor de pasta
+        const response = await fetch('/config/picker');
+        const html = await response.text();
+
+        // Cria um elemento temporário para extrair o caminho
+        const temp = document.createElement('div');
+        temp.innerHTML = html;
+        const pastaDiv = temp.querySelector('#pasta-selecionada');
+
+        if (pastaDiv) {
+            const caminho = pastaDiv.dataset.caminho;
+            if (caminho) {
+                // Adiciona um novo item à lista
+                const lista = document.getElementById('lista-pastas');
+                const novoItem = document.createElement('div');
+                novoItem.className = 'pasta-item';
+                novoItem.style = 'display: flex; align-items: center; gap: 8px; margin-bottom: 8px;';
+                novoItem.innerHTML = `
+                    <input type="text" name="root_paths" value="${caminho}" readonly style="flex: 1; padding: 8px; background-color: #f5f5f5;">
+                    <button type="button" class="remover-pasta text-button secondary" onclick="this.closest('.pasta-item').remove()">
+                        <span class="material-icons">delete</span>
+                    </button>
+                `;
+                lista.appendChild(novoItem);
+            }
+        } else if (html.includes('mensagem')) {
+            // Se houver uma mensagem de erro, exibe na área de mensagens
+            document.getElementById('config-message').innerHTML = html;
+            document.getElementById('config-message').style.display = 'block';
+            setTimeout(() => {
+                document.getElementById('config-message').style.display = 'none';
+            }, 5000);
+        }
     });
 </script>
+
+<style>
+    .pasta-item input[readonly] {
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        cursor: default;
+    }
+
+    .pasta-item button {
+        padding: 8px;
+    }
+
+    .text-button {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        background: none;
+        border: none;
+        color: var(--primary);
+        font-weight: 500;
+        cursor: pointer;
+        padding: 8px 12px;
+        border-radius: 4px;
+    }
+
+    .text-button:hover {
+        background-color: var(--primary-light);
+    }
+
+    .text-button.secondary {
+        color: var(--text-secondary);
+    }
+
+    .text-button.secondary:hover {
+        background-color: var(--gray-200);
+    }
+</style>
 {% endblock %}

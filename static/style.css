@@ -50,12 +50,27 @@ body {
     /* Espaço entre a toolbar e o ícone de config */
 }
 
+/* Grupo da esquerda (logo + toolbar) */
+.left-group {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    /* Espaçamento entre o logo e os botões */
+}
+
+/* Ajustes na toolbar – remova margens que forçavam alinhamento à direita */
 .header-toolbar {
     display: flex;
     align-items: center;
     gap: 4px;
-    /* Espaçamento entre os botões da toolbar */
+    /* Espaço entre os botões */
+    /* Remova ou comente as linhas abaixo, se existirem:
+    margin-left: auto;
+    margin-right: 8px;
+    */
 }
+
+/* (Opcional) Se houver a regra com erro de digitação "header-toolbar", corrija ou remova */
 
 .header-toolbar .tool-btn {
     color: white;
@@ -133,7 +148,8 @@ main {
     border: 1px solid var(--divider);
     background-color: var(--white);
     font-family: 'Roboto', sans-serif;
-    font-size: 1rem;
+
+    font-size: 0.9rem;
     color: var(--text-primary);
     cursor: pointer;
     transition: var(--transition);
