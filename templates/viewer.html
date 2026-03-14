@@ -1,30 +1,29 @@
 {% extends "base.html" %}
 
+{% block header_toolbar %}
+<button class="tool-btn" onclick="ativarFerramenta('pen', event)" data-tooltip="Caneta">
+    <span class="material-icons">create</span>
+</button>
+<button class="tool-btn" onclick="ativarFerramenta('highlight', event)" data-tooltip="Marca-texto">
+    <span class="material-icons">highlight</span>
+</button>
+<button class="tool-btn" onclick="limparTudo()" data-tooltip="Limpar todas as anotações">
+    <span class="material-icons">delete_sweep</span>
+</button>
+<button class="tool-btn" onclick="salvarAnotacoes()" data-tooltip="Salvar anotações">
+    <span class="material-icons">save</span>
+</button>
+<button class="tool-btn" onclick="voltar()" data-tooltip="Voltar à lista">
+    <span class="material-icons">arrow_back</span>
+</button>
+{% endblock %}
+
 {% block content %}
 <div class="viewer-header">
     <h2 class="viewer-title">
-        <span class="material-icons" style="vertical-align: middle; margin-right: 8px;">picture_as_pdf</span>
+        <span class="material-icons">picture_as_pdf</span>
         {{ titulo }}
     </h2>
-</div>
-
-<!-- Barra de ferramentas no estilo Material -->
-<div class="toolbar">
-    <button class="btn-picker tool-btn" onclick="ativarFerramenta('pen')">
-        <span class="material-icons">create</span> Caneta
-    </button>
-    <button class="btn-picker tool-btn" onclick="ativarFerramenta('highlight')">
-        <span class="material-icons">highlight</span> Marca-texto
-    </button>
-    <button class="btn-picker tool-btn" onclick="limparTudo()">
-        <span class="material-icons">delete_sweep</span> Limpar Tudo
-    </button>
-    <button class="btn-picker tool-btn" onclick="salvarAnotacoes()">
-        <span class="material-icons">save</span> Salvar
-    </button>
-    <button class="btn-picker tool-btn" onclick="voltar()">
-        <span class="material-icons">arrow_back</span> Voltar
-    </button>
 </div>
 
 <div id="pdf-container" class="pdf-container">
@@ -33,7 +32,7 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
 <script>
-    // Configuração do PDF.js (mantida)
+    // Configuração do PDF.js
     pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
 
     const url = "/pdf/" + encodeURIComponent("{{ arquivo }}");
@@ -45,10 +44,13 @@
     let desenhando = false;
     let anotacoes = [];
 
-    // Carregar PDF
+    // Carregar PDF com tratamento de erro
     pdfjsLib.getDocument(url).promise.then(pdf => {
         pdfDoc = pdf;
         renderPage(pageNum);
+    }).catch(error => {
+        console.error('Erro ao carregar PDF:', error);
+        alert('Não foi possível carregar a partitura. Verifique o arquivo ou o caminho.');
     });
 
     function renderPage(num) {
@@ -61,7 +63,7 @@
         });
     }
 
-    // Eventos de desenho (mantidos)
+    // Eventos de desenho
     canvas.addEventListener('mousedown', (e) => {
         desenhando = true;
         ctx.beginPath();
@@ -88,15 +90,11 @@
         desenhando = false;
     });
 
-    function ativarFerramenta(tipo) {
+    // Função corrigida: recebe o evento como parâmetro
+    function ativarFerramenta(tipo, event) {
         ferramentaAtual = tipo;
-        // Feedback visual opcional: destacar botão ativo
         document.querySelectorAll('.tool-btn').forEach(btn => btn.classList.remove('active'));
-        if (tipo === 'pen') {
-            event.target.closest('.tool-btn').classList.add('active');
-        } else if (tipo === 'highlight') {
-            event.target.closest('.tool-btn').classList.add('active');
-        }
+        event.target.closest('.tool-btn').classList.add('active');
     }
 
     function limparTudo() {
@@ -110,7 +108,8 @@
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ arquivo: "{{ arquivo }}", anotacoes: anotacoes })
         }).then(response => response.json())
-            .then(data => alert('Anotações salvas!'));
+            .then(data => alert('Anotações salvas!'))
+            .catch(err => alert('Erro ao salvar: ' + err));
     }
 
     function voltar() {

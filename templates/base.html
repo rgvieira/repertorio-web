@@ -22,9 +22,15 @@
     <!-- Barra superior -->
     <header class="top-bar">
         <div class="logo">
-            <span class="material-icons" style="vertical-align: middle;">library_music</span>
+            <span class="material-icons">library_music</span>
             Repertório
         </div>
+
+        <!-- Bloco para a toolbar específica da página -->
+        <div class="header-toolbar">
+            {% block header_toolbar %}{% endblock %}
+        </div>
+
         <div class="top-right">
             <a href="/config" title="Configurações">
                 <span class="material-icons config-icon">settings</span>
