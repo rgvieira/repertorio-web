@@ -6,6 +6,7 @@ DB_NAME = 'repertorio.db'
 def init_db():
     conn = sqlite3.connect(DB_NAME)
     c = conn.cursor()
+    # Cria tabela musicas
     c.execute('''
         CREATE TABLE IF NOT EXISTS musicas (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -18,12 +19,14 @@ def init_db():
     ''')
     conn.commit()
     conn.close()
+    # Cria e popula tabela genero (deve ser chamada após musicas existir)
+    criar_tabela_genero()
+    criar_tabela_anotacoes()
 
 
 def criar_tabela_genero():
     conn = sqlite3.connect(DB_NAME)
     cursor = conn.cursor()
-    # Cria tabela genero
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS genero (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -48,22 +51,30 @@ def listar_generos():
     return generos
 
 
-def listar_musicas(filtro: str = "", genero: str = ""):
+def listar_musicas(filtro: str = "", genero: str = "", favoritos: bool = False):
     conn = sqlite3.connect(DB_NAME)
-    cursor = conn.cursor()
-    query = "SELECT genero, artista, titulo, arquivo FROM musicas WHERE 1=1"
+    c = conn.cursor()
+    query = 'SELECT genero, artista, titulo, caminho FROM musicas'
+    conditions = []
     params = []
+
+    if favoritos:
+        conditions.append('favorito = 1')
     if filtro:
-        query += " AND (titulo LIKE ? OR artista LIKE ? OR genero LIKE ?)"
-        params.extend([f'%{filtro}%', f'%{filtro}%', f'%{filtro}%'])
+        conditions.append('(genero LIKE ? OR artista LIKE ? OR titulo LIKE ?)')
+        params.extend([f'%{filtro}%'] * 3)
     if genero:
-        query += " AND genero = ?"
+        conditions.append('genero = ?')
         params.append(genero)
-    query += " ORDER BY titulo"
-    cursor.execute(query, params)
-    musicas = cursor.fetchall()
+
+    if conditions:
+        query += ' WHERE ' + ' AND '.join(conditions)
+    query += ' ORDER BY genero, artista, titulo'
+
+    c.execute(query, params)
+    resultados = c.fetchall()
     conn.close()
-    return musicas
+    return resultados
 
 
 def inserir_musica(genero, artista, titulo, caminho):
@@ -89,30 +100,27 @@ def limpar_tabela():
     conn.close()
 
 
-def listar_musicas(filtro="", favoritos=False):
-    conn = sqlite3.connect(DB_NAME)
-    c = conn.cursor()
-    query = 'SELECT genero, artista, titulo, caminho FROM musicas'
-    params = []
-    if favoritos:
-        query += ' WHERE favorito = 1'
-    if filtro:
-        if favoritos:
-            query += ' AND (genero LIKE ? OR artista LIKE ? OR titulo LIKE ?)'
-        else:
-            query += ' WHERE (genero LIKE ? OR artista LIKE ? OR titulo LIKE ?)'
-        params = [f'%{filtro}%', f'%{filtro}%', f'%{filtro}%']
-    query += ' ORDER BY genero, artista, titulo'
-    c.execute(query, params)
-    resultados = c.fetchall()
-    conn.close()
-    return resultados
-
-
 def marcar_favorito(caminho, valor):
     conn = sqlite3.connect(DB_NAME)
     c = conn.cursor()
     c.execute('UPDATE musicas SET favorito = ? WHERE caminho = ?',
               (valor, caminho))
+    conn.commit()
+    conn.close()
+
+
+def criar_tabela_anotacoes():
+    conn = sqlite3.connect(DB_NAME)
+    cursor = conn.cursor()
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS anotacoes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            arquivo TEXT,
+            page INTEGER,
+            tipo TEXT,
+            cor TEXT,
+            pontos TEXT  -- JSON com array de pontos
+        )
+    ''')
     conn.commit()
     conn.close()

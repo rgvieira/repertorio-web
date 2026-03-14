@@ -29,17 +29,24 @@
         {{ titulo }}
     </h2>
 </div>
-
+<div id="viewer-mensagem" class="mensagem" style="display: none;"></div>
 <div id="pdf-container" class="pdf-container">
     <canvas id="pdf-canvas"></canvas>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
 <script>
+    function mostrarMensagem(texto, tipo = 'erro') {
+        const msgDiv = document.getElementById('viewer-mensagem');
+        msgDiv.textContent = texto;
+        msgDiv.className = 'mensagem ' + tipo; // 'erro', 'sucesso', 'info'
+        msgDiv.style.display = 'block';
+        setTimeout(() => { msgDiv.style.display = 'none'; }, 5000);
+    }
     // Aguardar o carregamento da biblioteca
     if (typeof pdfjsLib === 'undefined') {
         console.error('PDF.js não carregado. Verifique a conexão ou a CDN.');
-        alert('Erro ao carregar a biblioteca PDF. Tente recarregar a página.');
+        document.getElementById('pdf-container').innerHTML = '<p style="color: red; padding: 20px;">❌ Não foi possível carregar a partitura. Verifique o arquivo.</p>';
     } else {
         pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
 
@@ -57,9 +64,11 @@
         pdfjsLib.getDocument(url).promise.then(pdf => {
             pdfDoc = pdf;
             renderPage(pageNum);
+            redesenharAnotacoes()
         }).catch(error => {
             console.error('Erro ao carregar PDF:', error);
-            alert('Não foi possível carregar a partitura. Verifique o arquivo ou o caminho.');
+
+            document.getElementById('pdf-container').innerHTML = '<p style="color: red; padding: 20px;">Não foi possível carregar a partitura. Verifique o arquivo ou o caminho.</p>';
         });
 
         function renderPage(num) {
@@ -88,8 +97,8 @@
         canvas.addEventListener('mousemove', (e) => {
             if (!desenhando) return;
             ctx.lineTo(e.offsetX, e.offsetY);
-            ctx.strokeStyle = ferramentaAtual === 'pen' ? corCanetaAtual : 'rgba(255,255,0,0.3)';
-            ctx.lineWidth = ferramentaAtual === 'pen' ? 2 : 20;
+            ctx.strokeStyle = ferramentaAtual === 'pen' ? corCanetaAtual : 'rgba(255, 255, 0, 0.02)';
+            ctx.lineWidth = ferramentaAtual === 'pen' ? 2 : 15;
             ctx.stroke();
             let ultima = anotacoes[anotacoes.length - 1];
             ultima.pontos.push({ x: e.offsetX, y: e.offsetY });
@@ -124,10 +133,32 @@
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ arquivo: "{{ arquivo }}", anotacoes: anotacoes })
             }).then(response => response.json())
-                .then(data => alert('Anotações salvas!'))
+                .then(data => document.getElementById('pdf-container').innerHTML = '<p style="color: red; padding: 20px;">Anotações salvas!.</p>')
                 .catch(err => alert('Erro ao salvar: ' + err));
         }
 
+        function carregarAnotacoes() {
+            fetch('/anotacoes/' + encodeURIComponent("{{ arquivo }}"))
+                .then(res => res.json())
+                .then(dados => {
+                    anotacoes = dados; // substitui o array
+                    redesenharAnotacoes(); // função que percorre anotacoes e desenha no canvas
+                });
+        }
+
+        function redesenharAnotacoes() {
+            anotacoes.forEach(anot => {
+                if (anot.page !== pageNum) return;
+                ctx.beginPath();
+                ctx.strokeStyle = anot.cor;
+                ctx.lineWidth = anot.tipo === 'pen' ? 2 : 15;
+                ctx.moveTo(anot.pontos[0].x, anot.pontos[0].y);
+                for (let i = 1; i < anot.pontos.length; i++) {
+                    ctx.lineTo(anot.pontos[i].x, anot.pontos[i].y);
+                }
+                ctx.stroke();
+            });
+        }
         function voltar() {
             window.location.href = '/';
         }

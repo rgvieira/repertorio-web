@@ -21,31 +21,35 @@ config_manager = ConfigManager()
 app.mount("/static", StaticFiles(directory="static"), name="static")
 templates = Jinja2Templates(directory="templates")
 
+
+@app.on_event("startup")
+async def startup():
+    db.init_db()  # Isso criará as tabelas e populará gêneros
 # Rota principal - lista de músicas
 
 
 @app.get("/", response_class=HTMLResponse)
 async def index(request: Request, busca: str = "", genero: str = ""):
-    # Busca todos os gêneros para preencher o select
-    # Se não veio nenhum parâmetro, assume "Bolero" e o primeiro gênero da lista
+    generos = db.listar_generos()
+    # Se não veio parâmetro e é a primeira carga, define "Bolero" e primeiro gênero
     if busca == "" and genero == "":
         busca = "Bolero"
-        # Primeiro obtém a lista de gêneros (chamando a função que você criou)
-        generos = db.listar_generos()  # ajuste o nome do módulo se necessário
         genero = generos[0] if generos else ""
-    generos = db.listar_generos()  # nova função
-    # Define o gênero padrão (primeiro da lista) se não for passado
-    genero_selecionado = genero if genero else (generos[0] if generos else "")
-    musicas = db.listar_musicas(filtro=busca, genero=genero_selecionado)
-
+    musicas = db.listar_musicas(filtro=busca, genero=genero)
     return templates.TemplateResponse("index.html", {
         "request": request,
         "musicas": musicas,
         "busca": busca,
         "generos": generos,
-        "genero_selecionado": genero_selecionado
+        "genero_selecionado": genero
     })
 
+
+@app.get("/anotacoes/{arquivo:path}")
+async def get_anotacoes(arquivo: str):
+    # consulta no banco e retorna JSON
+    anotacoes = db.carregar_anotacoes(arquivo)
+    return anotacoes
 # Rota para abrir o visualizador do PDF
 
 
